@@ -6,7 +6,6 @@ core:
     # robot position
     odometry: "/odom"
 
-
 map:
   # This is included to allow the setting and force
   # it to exist, but will fail if not specified at
@@ -26,6 +25,27 @@ map:
   offset:
     - 0.0 # x
     - 0.0 # y
+
+items:
+  # item behavior controls where, if any, items are
+  # loaded on startup via a csv file, and what item
+  # spawning topic behavior is used.
+  
+  # If the csv is defined as "", no csv file is loaded.
+  # If the file path is defined, and not found, an error
+  # will be thrown. If the file is present, then the
+  # csv file loaded and each item will be spawned if it
+  # is not already present.
+  csv: ""
+
+  # litterbug will create topics for managing spawning,
+  # to be used as an administrative task (ie not for
+  # the robot, but for initialization of a task). This
+  # allows additional services to control litterbug
+  # externally without having to extend it.
+  topics:
+    # TODO
+    spawn_item: "/spawn_item"
 
 interaction:
   # How far away the robot can interact with objects
@@ -128,7 +148,8 @@ gazebo:
   # node for the litterbug_gazebo control node will have
   service_name: "litterbug_gazebo"
   # A list of all directories where models are expected
-  # to exist. These are checked on startup
+  # to exist. These are checked on startup and created as
+  # model types that can be spawned/controlled.
   models_directories:
     - "~/.gazebo/models"
   # Assignment of topics for the given plugins

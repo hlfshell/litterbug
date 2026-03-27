@@ -6,8 +6,8 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 
 from litterbug.config import LitterbugConfig
-from litterbug.gazebo import Gazebo
-from litterbug.litterbug.items import Item
+from litterbug.gazebo import Gazebo, ItemAlreadyExists
+from litterbug.items.item import Item
 from litterbug.map import Map
 
 from typing import Callable, Dict, List, Tuple
@@ -61,6 +61,9 @@ class Litterbug(Node):
         self.__inventory: Dict[str, Item] = {}
         self.__item_types: List[str] = {}
 
+        if config["items.csv"] is not None and config["items.csv"] != "":
+            self.__populate_world_items_from_csv()
+
         # If we are simulating the vision, prepare it
         if config["vision.enable_simulation"]:
             self.__on_item_detected = on_item_detected
@@ -93,6 +96,20 @@ class Litterbug(Node):
 
         self.create_timer(1.0 / fps, self.vision_scan)
 
+    def __populate_world_items_from_csv(self):
+        """
+        __populate_world_items_from_csv will read the CSV file
+        specified in the configuration and generate a list of
+        items from it. It will then add those items to the
+        simulation.
+        """
+        items = Item.from_csv(self.__config["items.csv"])
+        with self.__items_lock:
+            for item in items:
+                self.__items[item.id] = item
+                self.__item_types[item.label] = item.label
+        self.populate(self)
+
     def populate(self):
         """
         populate will, for each item it knows about, create it if
@@ -100,7 +117,29 @@ class Litterbug(Node):
         inventory. When it does this, it will attempt to create the
         item within the simulation as well.
         """
-        pass
+        self.get_logger().info("Populating world items")
+        with self.__items_lock:
+            for item in self.__items.values():
+
+                # The item may be marked to not spawn in immediately;
+                # ie, it may already be in the simulation as a static
+                # object, and we include it only to allow litterbug to
+                # be aware of it for vision purposes.
+                if not item.spawn:
+                    continue
+
+                # If the item is specified in our inventory already
+                # we do not need to spawn it
+                if item.id in self.__inventory:
+                    continue
+
+                self.get_logger().info(
+                    f"Attempting to spawn item {item.id} - {item.label} @ {item.origin}"
+                )
+                try:
+                    self.__gazebo.spawn_item(item)
+                except ItemAlreadyExists:
+                    continue
 
     def get_robot_pose(self) -> Tuple[Tuple[float, float], float]:
         """
@@ -267,9 +306,8 @@ class Litterbug(Node):
         __broadcast_item_spotted will broadcast a ObjectSpotted ROS message
         to the ROS2 topic to all possible subscribers.
         """
-        self.__???
-        TODO - get the message generated and created here for
-        broadcast also create the broadcast topic
+        # TODO: create and publish the ObjectSpotted message.
+        pass
 
     def __quaternion_to_euler(self, x, y, z, w) -> Tuple[float, float, float]:
         """
